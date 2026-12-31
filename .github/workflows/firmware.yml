@@ -32,6 +32,19 @@ jobs:
           cp tools/flash.bat tools/flash.sh out/
           ls -l out
 
+      - name: Bundle esptool for Windows (so you do not need Python)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dl && cd dl
+          gh release download --repo espressif/esptool --pattern '*windows-amd64*.zip'
+          unzip -q *.zip
+          EXE=$(find . -iname esptool.exe | head -n1)
+          test -n "$EXE"
+          mkdir -p ../out/esptool
+          cp -r "$(dirname "$EXE")"/. ../out/esptool/
+          ls ../out/esptool
+
       - uses: actions/upload-artifact@v4
         with:
           name: ESPdevice-firmware
