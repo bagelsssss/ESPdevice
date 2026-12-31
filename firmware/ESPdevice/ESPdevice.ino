@@ -29,7 +29,18 @@
 const uint8_t NUM_KEYS = 8;
 const uint8_t KEY_PINS[NUM_KEYS] = {4, 5, 13, 18, 19, 21, 22, 23};
 
-const uint32_t DEBOUNCE_MS  = 5;    // a pin must hold a new level this long before it counts
+// Debounce is lopsided on purpose (osu!mania friendly):
+//   PRESS_MS   a new LOW must last this long to count as a press. Keep it tiny: it is added to your latency.
+//   RELEASE_MS a new HIGH must last this long to count as a release. This is what absorbs switch bounce and chatter:
+//              flicker shorter than RELEASE_MS while the key is down (right after the press or while letting go)
+//              never produces a second click. Raise it (try 15, 20) if you still get double clicks; the cost is only that a
+//              key cannot be pressed again sooner than RELEASE_MS after you let go.
+const uint32_t PRESS_MS     = 1;
+// Extension keys (key 4 and up) sit on a wire and can pick up noise that shows up as a 10-25 ms ghost press.
+// A press there must last EXT_PRESS_MS before it counts, which filters those blips but delays those keys by that much.
+// Set it equal to PRESS_MS to turn the filter off.
+const uint32_t EXT_PRESS_MS = 20;
+const uint32_t RELEASE_MS   = 12;
 const uint32_t KEEPALIVE_MS = 20;   // resend interval while a key is held
 
 // Hot-plugging the extension: while it is being plugged in its pins can read LOW for a moment (contact bounce, static,
@@ -91,8 +102,9 @@ void loop() {
       lastChange[i] = now;
     }
 
-    // Debounced change -> send press or release.
-    if ((uint32_t)(now - lastChange[i]) >= DEBOUNCE_MS && stableState[i] != rawState[i]) {
+    // Debounced change -> send press or release (a press needs PRESS_MS, a release needs RELEASE_MS).
+    uint32_t needMs = (rawState[i] == LOW) ? ((i >= FIRST_EXT_KEY) ? EXT_PRESS_MS : PRESS_MS) : RELEASE_MS;
+    if ((uint32_t)(now - lastChange[i]) >= needMs && stableState[i] != rawState[i]) {
       stableState[i] = rawState[i];
       bool pressed = (stableState[i] == LOW);
       Serial.write(pressed ? (uint8_t)(0x01 + i * 2) : (uint8_t)(0x02 + i * 2));
