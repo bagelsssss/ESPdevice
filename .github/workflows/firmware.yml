@@ -1,0 +1,38 @@
+name: firmware
+
+# Builds ESPdevice.ino into a single flashable .bin (no Arduino IDE needed on your PC).
+# Run it from the Actions tab (Run workflow), or it runs when the firmware changes.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "firmware/**"
+      - ".github/workflows/firmware.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: Install ESP32 core
+        run: |
+          arduino-cli config init
+          arduino-cli config set board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.0.7
+
+      - name: Compile (ESP32 Dev Module)
+        run: |
+          arduino-cli compile --fqbn esp32:esp32:esp32 --export-binaries firmware/ESPdevice
+          mkdir -p out
+          cp firmware/ESPdevice/build/esp32.esp32.esp32/ESPdevice.ino.merged.bin out/ESPdevice.ino.merged.bin
+          cp tools/flash.bat tools/flash.sh out/
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ESPdevice-firmware
+          path: out/*
