@@ -18,7 +18,7 @@
 //
 // Wiring: each key connects its GPIO to GND (internal pull-up is used, so no
 // resistors needed).
-//   keys 1-3 (the original keypad): GPIO 4, 5, 13
+//   keys 1-3 (the original keypad): GPIO 13, 26, 32
 //   keys 4-8 (the extension):       GPIO 18, 19, 21, 22, 23
 // Do not use GPIO 0, 2, 12, 15 (boot pins), 6-11 (flash), 1 and 3 (USB serial), 34-39 (no pull-up).
 //
@@ -27,7 +27,7 @@
 // visualizer, swap the numbers here (not the wiring).
 
 const uint8_t NUM_KEYS = 8;
-const uint8_t KEY_PINS[NUM_KEYS] = {4, 5, 13, 18, 19, 21, 22, 23};
+const uint8_t KEY_PINS[NUM_KEYS] = {13, 26, 32, 18, 19, 21, 22, 23};
 
 // Debounce is lopsided on purpose (osu!mania friendly):
 //   PRESS_MS   a new LOW must last this long to count as a press. Keep it tiny: it is added to your latency.
@@ -36,10 +36,16 @@ const uint8_t KEY_PINS[NUM_KEYS] = {4, 5, 13, 18, 19, 21, 22, 23};
 //              never produces a second click. Raise it (try 15, 20) if you still get double clicks; the cost is only that a
 //              key cannot be pressed again sooner than RELEASE_MS after you let go.
 const uint32_t PRESS_MS     = 1;
-// Extension keys (key 4 and up) sit on a wire and can pick up noise that shows up as a 10-25 ms ghost press.
-// A press there must last EXT_PRESS_MS before it counts, which filters those blips but delays those keys by that much.
-// Set it equal to PRESS_MS to turn the filter off.
-const uint32_t EXT_PRESS_MS = 20;
+// Some pins pick up noise that shows up as a 10-25 ms ghost press (here the wires of GPIO 19 and 21).
+// A press on a pin listed in SLOW_PRESS_PINS must last SLOW_PRESS_MS before it counts. That filters the blips but
+// delays those keys by that much. This follows the GPIO pin, not the key number, so reordering KEY_PINS never moves it.
+// Set SLOW_PRESS_MS equal to PRESS_MS to turn the filter off.
+const uint32_t SLOW_PRESS_MS = 20;
+const uint8_t  SLOW_PRESS_PINS[] = {19, 21};
+static bool slowPress(uint8_t pin) {
+  for (uint8_t k = 0; k < sizeof(SLOW_PRESS_PINS); k++) if (SLOW_PRESS_PINS[k] == pin) return true;
+  return false;
+}
 const uint32_t RELEASE_MS   = 12;
 const uint32_t KEEPALIVE_MS = 20;   // resend interval while a key is held
 
@@ -103,7 +109,7 @@ void loop() {
     }
 
     // Debounced change -> send press or release (a press needs PRESS_MS, a release needs RELEASE_MS).
-    uint32_t needMs = (rawState[i] == LOW) ? ((i >= FIRST_EXT_KEY) ? EXT_PRESS_MS : PRESS_MS) : RELEASE_MS;
+    uint32_t needMs = (rawState[i] == LOW) ? (slowPress(KEY_PINS[i]) ? SLOW_PRESS_MS : PRESS_MS) : RELEASE_MS;
     if ((uint32_t)(now - lastChange[i]) >= needMs && stableState[i] != rawState[i]) {
       stableState[i] = rawState[i];
       bool pressed = (stableState[i] == LOW);
