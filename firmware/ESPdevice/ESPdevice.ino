@@ -19,7 +19,7 @@
 // Wiring: each key connects its GPIO to GND (internal pull-up is used, so no
 // resistors needed).
 //   keys 1-3 (the original keypad): GPIO 13, 26, 32
-//   keys 4-8 (the extension):       GPIO 18, 19, 21, 22, 23
+//   keys 4-8 (the extension):       GPIO 21, 19, 18, 22, 23
 // Do not use GPIO 0, 2, 12, 15 (boot pins), 6-11 (flash), 1 and 3 (USB serial), 34-39 (no pull-up).
 //
 // KEY ORDER: the order of the numbers in KEY_PINS decides which key is "key 1,
@@ -27,7 +27,7 @@
 // visualizer, swap the numbers here (not the wiring).
 
 const uint8_t NUM_KEYS = 8;
-const uint8_t KEY_PINS[NUM_KEYS] = {13, 26, 32, 18, 19, 21, 22, 23};
+const uint8_t KEY_PINS[NUM_KEYS] = {13, 26, 32, 21, 19, 18, 22, 23};
 
 // Debounce: how long a pin must hold a new level before it counts.
 //   PRESS_MS      press, normal keys. It is added to your latency.
